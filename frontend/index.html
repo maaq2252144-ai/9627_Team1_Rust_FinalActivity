@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hotel Reservation</title>
+  <style>body { font-family: system-ui, sans-serif; max-width: 640px; margin: 3rem auto; padding: 0 1rem; } button { padding: .5rem 1rem; cursor: pointer; } pre { background: #f3f3f3; padding: 1rem; overflow: auto; }</style>
+</head>
+<body>
+  <h1>Hotel Reservation Platform</h1>
+  <p>The frontend container is running. This is a placeholder page.</p>
+  <button id="ping">Check gateway health</button>
+  <pre id="out">Click the button to check the gateway health endpoint.</pre>
+  <script>
+    const BASE_URL = "http://localhost:3000/api";
+    document.getElementById("ping").addEventListener("click", async () => {
+      const out = document.getElementById("out");
+      try { const res = await fetch(BASE_URL + "/health"); out.textContent = JSON.stringify(await res.json(), null, 2); }
+      catch (e) { out.textContent = "Could not reach the gateway: " + e.message; }
+    });
+  </script>
+</body>
+</html>

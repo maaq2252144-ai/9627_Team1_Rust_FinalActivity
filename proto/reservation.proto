@@ -1,0 +1,42 @@
+syntax = "proto3";
+package hotel;
+option java_multiple_files = true;
+option java_package = "com.hotel.reservation";
+option java_outer_classname = "ReservationProto";
+
+message Reservation {
+  string id = 1;
+  string customer_id = 2;
+  string guest_name = 3;
+  string guest_contact = 4;
+  string room_number = 5;
+  string room_type = 6;
+  string check_in = 7;
+  string check_out = 8;
+  int32 num_guests = 9;
+  string channel = 10;
+  string status = 11;
+  string created_at = 12;
+}
+message Requester { string user_id = 1; string role = 2; }
+
+message CreateReservationRequest { Requester requester = 1; Reservation reservation = 2; }
+message CreateReservationResponse { Reservation reservation = 1; }
+service CreateService { rpc CreateReservation(CreateReservationRequest) returns (CreateReservationResponse); }
+
+message GetReservationRequest { Requester requester = 1; string id = 2; }
+message GetReservationResponse { Reservation reservation = 1; }
+message ListReservationsRequest { Requester requester = 1; string status = 2; string guest_name = 3; string room_number = 4; }
+message ListReservationsResponse { repeated Reservation reservations = 1; }
+service ReadService {
+  rpc GetReservation(GetReservationRequest) returns (GetReservationResponse);
+  rpc ListReservations(ListReservationsRequest) returns (ListReservationsResponse);
+}
+
+message UpdateReservationRequest { Requester requester = 1; string id = 2; Reservation reservation = 3; }
+message UpdateReservationResponse { Reservation reservation = 1; }
+service UpdateService { rpc UpdateReservation(UpdateReservationRequest) returns (UpdateReservationResponse); }
+
+message DeleteReservationRequest { Requester requester = 1; string id = 2; }
+message DeleteReservationResponse { bool success = 1; }
+service DeleteService { rpc DeleteReservation(DeleteReservationRequest) returns (DeleteReservationResponse); }

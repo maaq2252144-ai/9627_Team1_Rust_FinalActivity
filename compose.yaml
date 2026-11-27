@@ -1,0 +1,185 @@
+# =====================================================================
+# Hotel Reservation Platform - single root compose.yaml
+# Run with:  docker compose up --build
+# Starts 10 containers: 4 MySQL databases, 4 gRPC services,
+#                       1 API gateway, 1 web server (frontend)
+#
+# Open the app at:  http://localhost:8080
+# Gateway API at:   http://localhost:3000/api
+# =====================================================================
+name: hotel-reservation
+
+# Settings shared by all four MySQL containers
+x-mysql-base: &mysql-base
+  image: mysql:8.0
+  # native password keeps the MySQL drivers of all four languages simple
+  command: --default-authentication-plugin=mysql_native_password
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+    interval: 5s
+    timeout: 5s
+    retries: 20
+    start_period: 30s
+
+services:
+  # ------------------------------------------------------------------
+  # Service 1: Create (Rust)  +  its own database
+  # ------------------------------------------------------------------
+  create-db:
+    <<: *mysql-base
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: create_db
+      MYSQL_USER: hotel
+      MYSQL_PASSWORD: hotelpass
+    volumes:
+      - create-data:/var/lib/mysql
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+  create-service:
+    build:
+      context: .
+      dockerfile: create-service/Dockerfile
+    restart: unless-stopped
+    environment:
+      GRPC_PORT: "50051"
+      DB_HOST: create-db
+      DB_PORT: "3306"
+      DB_USER: hotel
+      DB_PASSWORD: hotelpass
+      DB_NAME: create_db
+    depends_on:
+      create-db:
+        condition: service_healthy
+
+  # ------------------------------------------------------------------
+  # Service 2: Read (Java)  +  its own database
+  # ------------------------------------------------------------------
+  read-db:
+    <<: *mysql-base
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: read_db
+      MYSQL_USER: hotel
+      MYSQL_PASSWORD: hotelpass
+    volumes:
+      - read-data:/var/lib/mysql
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+  read-service:
+    build:
+      context: .
+      dockerfile: read-service/Dockerfile
+    restart: unless-stopped
+    environment:
+      GRPC_PORT: "50052"
+      DB_HOST: read-db
+      DB_PORT: "3306"
+      DB_USER: hotel
+      DB_PASSWORD: hotelpass
+      DB_NAME: read_db
+    depends_on:
+      read-db:
+        condition: service_healthy
+
+  # ------------------------------------------------------------------
+  # Service 3: Update (Node.js)  +  its own database
+  # ------------------------------------------------------------------
+  update-db:
+    <<: *mysql-base
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: update_db
+      MYSQL_USER: hotel
+      MYSQL_PASSWORD: hotelpass
+    volumes:
+      - update-data:/var/lib/mysql
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+  update-service:
+    build:
+      context: .
+      dockerfile: update-service/Dockerfile
+    restart: unless-stopped
+    environment:
+      GRPC_PORT: "50053"
+      DB_HOST: update-db
+      DB_PORT: "3306"
+      DB_USER: hotel
+      DB_PASSWORD: hotelpass
+      DB_NAME: update_db
+    depends_on:
+      update-db:
+        condition: service_healthy
+
+  # ------------------------------------------------------------------
+  # Service 4: Delete (Python)  +  its own database
+  # ------------------------------------------------------------------
+  delete-db:
+    <<: *mysql-base
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: delete_db
+      MYSQL_USER: hotel
+      MYSQL_PASSWORD: hotelpass
+    volumes:
+      - delete-data:/var/lib/mysql
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+  delete-service:
+    build:
+      context: .
+      dockerfile: delete-service/Dockerfile
+    restart: unless-stopped
+    environment:
+      GRPC_PORT: "50054"
+      DB_HOST: delete-db
+      DB_PORT: "3306"
+      DB_USER: hotel
+      DB_PASSWORD: hotelpass
+      DB_NAME: delete_db
+    depends_on:
+      delete-db:
+        condition: service_healthy
+
+  # ------------------------------------------------------------------
+  # API Gateway (Node.js / Express): REST in, gRPC out
+  # ------------------------------------------------------------------
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"
+      JWT_SECRET: change-me-for-the-demo
+      CREATE_SERVICE_ADDR: create-service:50051
+      READ_SERVICE_ADDR: read-service:50052
+      UPDATE_SERVICE_ADDR: update-service:50053
+      DELETE_SERVICE_ADDR: delete-service:50054
+    depends_on:
+      - create-service
+      - read-service
+      - update-service
+      - delete-service
+
+  # ------------------------------------------------------------------
+  # Web frontend (plain HTML/CSS/JS served by nginx)
+  # ------------------------------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      - gateway
+
+volumes:
+  create-data:
+  read-data:
+  update-data:
+  delete-data:
